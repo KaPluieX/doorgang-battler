@@ -1,0 +1,12 @@
+{
+  "name": "doorgang-battler-server",
+  "version": "1.0.0",
+  "description": "Doorgang does Crypto - browser beat-em-up game",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}
