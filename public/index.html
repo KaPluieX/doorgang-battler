@@ -4268,8 +4268,18 @@
         }, { passive: false });
         // ── End touch support ───────────────────────────────────────────
 
-        // Mouse click handler for character select
+        // Mouse/touch click handler for all screens
         canvas.addEventListener('click', (e) => {
+            // Title screen - any tap advances
+            if (game.state === GameState.TITLE) {
+                game.state = GameState.CHARACTER_SELECT;
+                return;
+            }
+            // Game over / win - any tap restarts
+            if (game.state === GameState.GAME_OVER || game.state === GameState.WIN) {
+                game.state = GameState.TITLE;
+                return;
+            }
             if (game.state === GameState.CHARACTER_SELECT) {
                 const rect = canvas.getBoundingClientRect();
                 const scaleX = canvas.width / rect.width;
@@ -4569,7 +4579,7 @@
             if (game.blinkTimer % 60 < 30) {
                 ctx.fillStyle = '#fff';
                 ctx.font = '24px monospace';
-                ctx.fillText('PRESS ENTER TO SELECT CHARACTER', canvas.width / 2, 400);
+                ctx.fillText('PRESS ENTER OR TAP TO START', canvas.width / 2, 400);
             }
 
             ctx.fillStyle = '#888';
@@ -5489,7 +5499,7 @@
             if (game.blinkTimer % 60 < 30) {
                 ctx.fillStyle = '#888';
                 ctx.font = '20px monospace';
-                ctx.fillText('PRESS ENTER TO RETRY', canvas.width / 2, 480);
+                ctx.fillText('TAP OR PRESS ENTER TO RETRY', canvas.width / 2, 480);
             }
         }
 
@@ -5513,7 +5523,7 @@
             if (game.blinkTimer % 60 < 30) {
                 ctx.fillStyle = '#888';
                 ctx.font = '20px monospace';
-                ctx.fillText('PRESS ENTER TO PLAY AGAIN', canvas.width / 2, 500);
+                ctx.fillText('TAP OR PRESS ENTER TO PLAY AGAIN', canvas.width / 2, 500);
             }
         }
 
