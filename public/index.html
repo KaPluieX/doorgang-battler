@@ -25,6 +25,11 @@
             box-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
             image-rendering: pixelated;
             image-rendering: crisp-edges;
+            max-width: 100vw;
+            max-height: 100vh;
+            width: auto;
+            height: auto;
+            touch-action: none;
         }
         .info {
             position: absolute;
@@ -34,11 +39,52 @@
             text-align: center;
             width: 100%;
         }
+        /* Virtual controls - only shown on touch devices */
+        #vcontrols {
+            display: none;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 160px;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .vbtn {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(0,255,136,0.18);
+            border: 2px solid rgba(0,255,136,0.6);
+            color: #00ff88;
+            font-size: 22px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: all;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        #vbtn-left  { width:70px; height:70px; bottom:20px; left:20px; }
+        #vbtn-right { width:70px; height:70px; bottom:20px; left:100px; }
+        #vbtn-up    { width:60px; height:60px; bottom:50px; left:55px; }
+        #vbtn-punch { width:70px; height:70px; bottom:20px; right:170px; }
+        #vbtn-kick  { width:70px; height:70px; bottom:20px; right:90px; }
+        #vbtn-special { width:70px; height:70px; bottom:20px; right:10px; font-size:14px; }
     </style>
 </head>
 <body>
     <canvas id="gameCanvas" width="800" height="750"></canvas>
     <div class="info">WASD/Arrows: Move | SPACE: Jump | J: Punch | K: Kick | L: Special</div>
+    <div id="vcontrols">
+        <div class="vbtn" id="vbtn-left">◀</div>
+        <div class="vbtn" id="vbtn-up">▲</div>
+        <div class="vbtn" id="vbtn-right">▶</div>
+        <div class="vbtn" id="vbtn-punch">J</div>
+        <div class="vbtn" id="vbtn-kick">K</div>
+        <div class="vbtn" id="vbtn-special">⚡L</div>
+    </div>
     <script>
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
@@ -4172,12 +4218,64 @@
             keys[e.key.toLowerCase()] = false;
         });
 
+        // ── Touch / mobile support ──────────────────────────────────────
+        // Show virtual controls on touch devices
+        if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+            document.getElementById('vcontrols').style.display = 'block';
+            document.querySelector('.info').style.display = 'none';
+        }
+
+        // Map virtual button id → key string
+        const vkeyMap = {
+            'vbtn-left':    'arrowleft',
+            'vbtn-right':   'arrowright',
+            'vbtn-up':      'arrowup',
+            'vbtn-punch':   'j',
+            'vbtn-kick':    'k',
+            'vbtn-special': 'l'
+        };
+
+        Object.entries(vkeyMap).forEach(([btnId, key]) => {
+            const btn = document.getElementById(btnId);
+            if (!btn) return;
+            const press = (e) => { e.preventDefault(); keys[key] = true; btn.style.background = 'rgba(0,255,136,0.45)'; };
+            const release = (e) => { e.preventDefault(); keys[key] = false; btn.style.background = 'rgba(0,255,136,0.18)'; };
+            btn.addEventListener('touchstart', press, { passive: false });
+            btn.addEventListener('touchend', release, { passive: false });
+            btn.addEventListener('touchcancel', release, { passive: false });
+            // Also support mouse for desktop testing
+            btn.addEventListener('mousedown', press);
+            btn.addEventListener('mouseup', release);
+            btn.addEventListener('mouseleave', release);
+        });
+
+        // Forward canvas touches as click events (for character select taps)
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const touch = e.changedTouches[0];
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const mouseEvent = new MouseEvent('click', {
+                clientX: touch.clientX,
+                clientY: touch.clientY,
+                bubbles: true
+            });
+            // Adjust for canvas scaling when dispatching
+            canvas._touchScaleX = scaleX;
+            canvas._touchScaleY = scaleY;
+            canvas.dispatchEvent(mouseEvent);
+        }, { passive: false });
+        // ── End touch support ───────────────────────────────────────────
+
         // Mouse click handler for character select
         canvas.addEventListener('click', (e) => {
             if (game.state === GameState.CHARACTER_SELECT) {
                 const rect = canvas.getBoundingClientRect();
-                const clickX = e.clientX - rect.left;
-                const clickY = e.clientY - rect.top;
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                const clickX = (e.clientX - rect.left) * scaleX;
+                const clickY = (e.clientY - rect.top) * scaleY;
 
                 // Check if clicking on character boxes
                 const cols = 4;
